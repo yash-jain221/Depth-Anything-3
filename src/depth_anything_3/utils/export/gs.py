@@ -15,6 +15,7 @@
 import os
 from typing import Literal, Optional
 import moviepy.editor as mpy
+from moviepy.video.io.ffmpeg_writer import ffmpeg_write_video
 import torch
 
 from depth_anything_3.model.utils.gs_renderer import run_renderer_in_chunk_w_trj_mode
@@ -36,6 +37,10 @@ def export_to_gs_ply(
     gs_views_interval: Optional[
         int
     ] = 1,  # export GS every N views, useful for extremely dense inputs
+    # Pruning was hardcoded; now exposed so the exported PLY can MATCH the unpruned
+    # Gaussian set that export_to_gs_video renders (for fair PLY-vs-video eval).
+    prune_by_depth_percent: Optional[float] = 0.9,
+    prune_border_gs: Optional[bool] = True,
 ):
     gs_world = prediction.gaussians
     pred_depth = torch.from_numpy(prediction.depth).unsqueeze(-1).to(gs_world.means)  # v h w 1
@@ -52,8 +57,8 @@ def export_to_gs_ply(
         save_sh_dc_only=True,
         gs_views_interval=gs_views_interval,
         inv_opacity=True,
-        prune_by_depth_percent=0.9,
-        prune_border_gs=True,
+        prune_by_depth_percent=prune_by_depth_percent,
+        prune_border_gs=prune_border_gs,
         match_3dgs_mcmc_dev=False,
     )
 
@@ -119,11 +124,10 @@ def export_to_gs_video(
     )
 
     # save as video
+    preset = VIDEO_QUALITY_MAP[video_quality]["preset"]
     ffmpeg_params = [
         "-crf",
         VIDEO_QUALITY_MAP[video_quality]["crf"],
-        "-preset",
-        VIDEO_QUALITY_MAP[video_quality]["preset"],
         "-pix_fmt",
         "yuv420p",
     ]  # best compatibility
@@ -144,11 +148,14 @@ def export_to_gs_video(
         output_name = f"{idx:04d}_{trj_mode}" if output_name is None else output_name
         save_path = os.path.join(export_dir, f"gs_video/{output_name}.mp4")
         # clip.write_videofile(save_path, codec="libx264", audio=False, bitrate="4000k")
-        clip.write_videofile(
-            save_path,
-            codec="libx264",
-            audio=False,
+        ffmpeg_write_video(
+            clip,
+            filename=save_path,
             fps=fps,
+            codec="libx264",
+            preset=preset,
+            audiofile=None,
             ffmpeg_params=ffmpeg_params,
+            logger="bar",
         )
     return

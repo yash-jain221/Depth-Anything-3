@@ -33,3 +33,8 @@ input_images*/
 src/debug_main.py
 temp*.png
 /outputs
+
+# SceneNN fork: model weights (multi-GB, download separately) + generated temp config
+da3_streaming/weights/*.safetensors
+da3_streaming/weights/*.ckpt
+da3_streaming/configs/_scenenn_loop_tmp.yaml
