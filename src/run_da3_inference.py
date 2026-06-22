@@ -54,6 +54,14 @@ for batch in all_batches:
     print(f"{'='*50}")
     print(f"Batch: {batch}  |  {len(images)} images")
 
+    # Per-batch skip-if-done so a reaper kill mid-inference resumes (does not restart
+    # from batch 0). A complete batch has both the ply and pred_extrinsics.npy.
+    _done = os.path.join(args.output_dir, "no_poses", batch)
+    if os.path.isfile(os.path.join(_done, "gs_ply", "0000.ply")) and \
+       os.path.isfile(os.path.join(_done, "pred_extrinsics.npy")):
+        print(f"  [skip] {batch} already done")
+        continue
+
     # ── Run 1: with GT poses ────────────────────────────────────────────────
     # out_gt = os.path.join(args.output_dir, "with_gt_poses", batch)
     # print(f"\n[1/2] with_gt_poses → {out_gt}")
